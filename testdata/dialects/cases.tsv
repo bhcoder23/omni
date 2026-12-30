@@ -1,0 +1,495 @@
+# Spark 3.5.3	Flink 1.20.1	statement
+accept	accept	SELECT * FROM lake.sales.orders
+accept	accept	select o.id from `lake`.`sales`.`orders` o
+accept	accept	WITH orders AS (SELECT * FROM lake.sales.orders) SELECT * FROM orders
+accept	accept	SELECT o.id FROM lake.sales.orders o JOIN lake.crm.users u ON o.uid = u.id
+accept	accept	SELECT 'a;b' AS s FROM lake.sales.orders /* ; */
+accept	accept	INSERT INTO lake.ads.daily SELECT * FROM lake.sales.orders
+accept	accept	INSERT OVERWRITE lake.ads.daily SELECT * FROM lake.sales.orders
+accept	accept	CREATE TEMPORARY VIEW recent AS SELECT * FROM lake.sales.orders
+accept	reject	SELECT * FROM lake.sales.orders LATERAL VIEW explode(items) i AS item
+accept	reject	SELECT id FROM lake.sales.orders DISTRIBUTE BY id SORT BY id
+accept	reject	CREATE TABLE lake.ads.daily USING parquet AS SELECT * FROM lake.sales.orders
+accept	reject	INSERT OVERWRITE TABLE lake.ads.daily PARTITION (dt='2026-01-01') SELECT id FROM lake.sales.orders
+reject	accept	CREATE TABLE events (id BIGINT, ts TIMESTAMP(3), WATERMARK FOR ts AS ts - INTERVAL '5' SECOND) WITH ('connector'='datagen')
+reject	accept	SELECT * FROM TABLE(TUMBLE(TABLE events, DESCRIPTOR(ts), INTERVAL '5' MINUTE))
+reject	accept	SELECT o.id FROM orders o JOIN rates FOR SYSTEM_TIME AS OF o.proc_time AS r ON o.id = r.id
+reject	accept	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM t; INSERT INTO b SELECT * FROM u; END
+accept	reject	SELECT * FROM
+accept	reject	SELECT * FROM lake.sales.orders WHERE id IN (SELECT FROM)
+reject	reject	SELECT 'unterminated
+reject	reject	SELECT 1 /* unterminated
+reject	reject	SELECT * FROM (
+reject	reject	SELECT * FROM lake.sales.orders WHERE id IN (SELECT id FROM
+reject	reject	SELECT 1; SELECT 2
+accept	reject	SELECT * FROM lake.sales.orders VERSION AS OF 42
+accept	reject	SELECT * FROM lake.sales.orders TIMESTAMP AS OF '2025-01-01'
+accept	reject	CREATE OR REPLACE TEMP VIEW v AS SELECT * FROM lake.sales.orders
+accept	reject	MERGE INTO t USING u ON t.id = u.id WHEN MATCHED THEN DELETE
+accept	accept	SELECT /*+ BROADCAST(u) */ o.id FROM orders o JOIN users u ON o.id = u.id
+reject	accept	CREATE TEMPORARY TABLE t (id BIGINT, PRIMARY KEY (id) NOT ENFORCED) WITH ('connector' = 'blackhole')
+reject	accept	SELECT * FROM events MATCH_RECOGNIZE (ORDER BY ts MEASURES A.id AS id PATTERN (A) DEFINE A AS A.id > 0) AS m
+accept	accept	SELECT * FROM (WITH orders AS (SELECT * FROM lake.sales.source_tbl) SELECT * FROM orders) v JOIN lake.sales.orders o ON o.id=v.id
+accept	accept	SELECT * FROM lake.sales.`orders$snapshots`
+accept	accept	SELECT * FROM lake.sales.orders;
+accept	accept	SELECT * FROM lake.sales.orders WHERE id IN (SELECT id FROM lake.crm.users)
+accept	accept	INSERT INTO lake.ads.daily SELECT * FROM lake.ads.daily
+accept	accept	WITH a AS (SELECT * FROM b), b AS (SELECT * FROM c) SELECT * FROM a JOIN b ON a.id=b.id
+accept	reject	FROM src INSERT INTO sink_a SELECT id INSERT INTO sink_b SELECT name
+accept	reject	INSERT INTO lake.ads.daily BY NAME SELECT id FROM lake.sales.orders
+accept	reject	INSERT INTO lake.ads.daily REPLACE WHERE id = 1 SELECT id FROM lake.sales.orders
+accept	reject	SELECT * FROM IDENTIFIER('lake.sales.orders')
+accept	accept	SELECT id, count(*) FROM lake.sales.orders GROUP BY id HAVING count(*) > 2
+reject	accept	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT 'a;b' FROM t; INSERT INTO b SELECT * FROM u; END;
+reject	reject	EXECUTE STATEMENT SET BEGIN END
+reject	reject	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM t END
+reject	reject	EXECUTE STATEMENT SET BEGIN SELECT * FROM t; END
+reject	accept	SELECT * FROM TABLE(HOP(TABLE events, DESCRIPTOR(ts), INTERVAL '1' MINUTE, INTERVAL '5' MINUTE))
+reject	accept	CREATE TABLE sink_t (id BIGINT, ts AS PROCTIME()) WITH ('connector' = 'blackhole')
+reject	accept	CREATE TABLE sink_t LIKE source_t (EXCLUDING OPTIONS)
+reject	accept	CREATE TABLE t (id BIGINT, v STRING METADATA FROM 'topic' VIRTUAL) WITH ('connector' = 'kafka')
+reject	accept	INSERT INTO sink_t SELECT * FROM events /*+ OPTIONS('scan.startup.mode'='earliest-offset') */
+reject	reject	SELECT * FROM lake.sales.orders QUALIFY row_number() OVER (ORDER BY id) = 1
+reject	reject	SELECT * FROM lake.sales.orders |> LIMIT 1
+reject	reject	CREATE STREAMING TABLE daily AS SELECT * FROM STREAM src
+reject	reject	SELECT * FROM a JOIN
+reject	reject	SELECT * FROM a WHERE id BETWEEN 1 AND
+reject	reject	INSERT INTO a SELECT * FROM (
+accept	accept	WITH t AS (SELECT * FROM t) SELECT * FROM t
+accept	accept	INSERT INTO t SELECT * FROM t
+accept	accept	SELECT * FROM (SELECT * FROM lake.sales.orders) AS x WHERE EXISTS (SELECT 1 FROM lake.crm.users AS x WHERE x.id=1)
+accept	accept	SELECT * FROM lake.sales.orders UNION ALL SELECT * FROM lake.sales.archive
+accept	accept	USE sales
+accept	accept	SHOW TABLES IN lake.sales
+accept	accept	SHOW DATABASES
+accept	accept	SHOW CREATE TABLE lake.sales.orders
+accept	accept	DESCRIBE lake.sales.orders
+accept	accept	DROP TABLE IF EXISTS lake.sales.orders
+accept	accept	DROP VIEW IF EXISTS lake.sales.recent
+accept	accept	DELETE FROM lake.sales.orders WHERE id IN (SELECT id FROM lake.sales.archived)
+accept	accept	UPDATE lake.sales.orders SET qty=qty+1 WHERE id=2
+accept	accept	SELECT row_number() OVER (PARTITION BY dept ORDER BY id DESC) AS rn FROM staff
+accept	reject	SELECT a | limit FROM t
+accept	accept	SELECT COUNT(*) FROM t
+accept	reject	SELECT * FROM STREAM
+reject	accept	USE CATALOG lake
+reject	accept	SET 'execution.runtime-mode' = 'streaming'
+reject	accept	RESET 'execution.runtime-mode'
+reject	accept	UPSERT INTO t SELECT * FROM u
+reject	accept	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT CASE WHEN id=1 THEN '字;' ELSE 'y' END FROM src; /* ; */ INSERT INTO b SELECT * FROM b JOIN dim ON b.id=dim.id; END;
+reject	reject	UPSERT OVERWRITE t SELECT * FROM u
+reject	reject	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM t; UPDATE b SET id=2; END
+reject	reject	EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM t;
+reject	reject	INSERT INTO dst SELECT * FROM src WHERE id IN (SELECT id FROM dim
+accept	accept	CREATE TABLE daily (id BIGINT, amount DECIMAL(12,2))
+accept	reject	CREATE TABLE dst (id BIGINT NOT NULL, v STRING COMMENT 'data') USING parquet
+reject	accept	CREATE TABLE t (v VARIANT)
+reject	reject	CREATE TABLE t (v GEOMETRY(4326))
+accept	reject	SELECT * FROM STREAM t
+accept	accept	SELECT * FROM a WHERE id BETWEEN 1 AND 10
+accept	accept	SELECT * FROM lake.sales.orders WHERE dt = DATE '2026-01-01'
+accept	accept	SELECT COUNT(*) FROM lake.sales.orders
+accept	accept	CREATE TABLE events (id BIGINT, tags ARRAY<STRING>, attrs MAP<STRING, INT>)
+reject	accept	CREATE TABLE events (data_col ROW<id BIGINT, tags ARRAY<STRING>>)
+reject	reject	CREATE TABLE events (data_col MAP<STRING>)
+reject	reject	CREATE TABLE events (data_col ARRAY<MAP<STRING, INT>)
+accept	reject	FROM src INSERT INTO a SELECT id WHERE id IN (SELECT id FROM dim_a) INSERT INTO b SELECT id WHERE id IN (SELECT id FROM dim_b)
+accept	reject	WITH x AS (SELECT * FROM src) FROM x INSERT INTO a SELECT id INSERT OVERWRITE TABLE b SELECT id
+accept	accept	INSERT INTO t SELECT * FROM t WHERE id IN (SELECT id FROM dim)
+reject	reject	SELECT a :: INT FROM t
+reject	reject	SELECT a >> 1 FROM t
+reject	reject	SELECT a << 1 FROM t
+reject	reject	SELECT a >>> 1 FROM t
+reject	reject	SELECT raw:store.id FROM t
+reject	reject	SELECT a COLLATE UTF8_BINARY FROM t
+reject	reject	SET VAR mode = 1
+reject	reject	MERGE WITH SCHEMA EVOLUTION INTO a USING b ON a.id=b.id WHEN MATCHED THEN DELETE
+accept	accept	SELECT SUM(amount) OVER (PARTITION BY k ORDER BY ts ROWS BETWEEN 3 PRECEDING AND CURRENT ROW) FROM events
+accept	accept	SELECT SUM(amount) OVER (ORDER BY ts RANGE BETWEEN INTERVAL '5' MINUTE PRECEDING AND CURRENT ROW) FROM events
+accept	accept	SELECT ROW_NUMBER() OVER (ORDER BY ts DESC NULLS LAST) FROM events
+accept	accept	SELECT SUM(v) OVER w FROM t WINDOW w AS (PARTITION BY id ORDER BY ts)
+accept	accept	SELECT COUNT(*) FILTER (WHERE v > 1) FROM t
+accept	accept	SELECT SUM(v) FILTER (WHERE id IN (SELECT id FROM dim)) FROM t
+accept	accept	SELECT FIRST_VALUE(v) IGNORE NULLS OVER (ORDER BY ts) FROM t
+accept	accept	SELECT TRIM(BOTH 'x' FROM name) FROM t
+accept	accept	SELECT SUBSTRING(name FROM 2 FOR 4) FROM t
+accept	accept	SELECT EXTRACT(YEAR FROM ts) FROM t
+accept	accept	SELECT TIMESTAMPDIFF(MINUTE, ts, CURRENT_TIMESTAMP) FROM t
+accept	accept	SELECT TIMESTAMPADD(DAY, 1, ts) FROM t
+accept	accept	SELECT TRY_CAST(v AS BIGINT) FROM t
+accept	accept	SELECT v IS NOT DISTINCT FROM k FROM t
+accept	accept	SELECT id FROM t ORDER BY id NULLS FIRST LIMIT 10 OFFSET 1
+accept	accept	SELECT id FROM t LIMIT ALL
+accept	accept	SELECT id FROM t WHERE name ILIKE 'x%'
+accept	accept	SELECT id FROM t WHERE name NOT RLIKE 'x'
+accept	accept	SELECT id FROM t WHERE name LIKE 'a!' ESCAPE '!'
+reject	reject	SELECT id FROM t WHERE a IS DISTINCT FROM
+reject	reject	SELECT SUM(v) OVER (ORDER BY ts ROWS BETWEEN 3 PRECEDING AND) FROM t
+reject	reject	SELECT SUM(v) FILTER (WHERE) FROM t
+accept	accept	SELECT * FROM orders o CROSS JOIN UNNEST(o.items) AS i(item)
+accept	accept	SELECT * FROM orders o, LATERAL TABLE(split_words(o.txt)) AS w(word)
+accept	accept	SELECT * FROM orders o LEFT JOIN LATERAL TABLE(split_words(o.txt)) AS w(word) ON TRUE
+accept	accept	SELECT * FROM (VALUES (1, 'a'),(2,'b')) AS t(id,name)
+accept	accept	SELECT * FROM (SELECT * FROM src) AS t(id,name)
+reject	accept	CREATE TABLE src (id BIGINT COMMENT 'id', v STRING) COMMENT 'events' WITH ('connector'='datagen')
+reject	accept	CREATE TABLE src (id BIGINT, CONSTRAINT pk PRIMARY KEY (id) NOT ENFORCED) WITH ('connector'='datagen')
+reject	accept	CREATE TABLE src (id BIGINT, ts AS PROCTIME(), PRIMARY KEY(id) NOT ENFORCED) WITH ('connector'='datagen')
+accept	accept	CREATE TEMPORARY VIEW v AS SELECT * FROM src
+accept	accept	CREATE OR REPLACE VIEW v AS SELECT * FROM src
+accept	accept	CREATE TABLE dest AS SELECT * FROM src
+accept	accept	CREATE TABLE src (id BIGINT, attrs MAP<STRING, ARRAY<INT>>)
+accept	accept	SELECT attrs['id'][1] FROM src
+reject	accept	SELECT * FROM TABLE(CUMULATE(TABLE events,DESCRIPTOR(ts),INTERVAL '1' MINUTE,INTERVAL '1' HOUR))
+accept	accept	SELECT id FROM t WHERE EXISTS (SELECT 1 FROM u WHERE t.id=u.id)
+accept	accept	SELECT CAST(x AS INTERVAL DAY TO SECOND) FROM t
+accept	accept	SELECT * FROM t WHERE ts >= CURRENT_TIMESTAMP - INTERVAL '1' DAY
+reject	accept	CREATE CATALOG lake WITH ('type'='generic_in_memory')
+accept	accept	CREATE DATABASE IF NOT EXISTS lake.sales COMMENT 'demo'
+reject	accept	CREATE TEMPORARY SYSTEM FUNCTION clean AS 'com.example.Clean' LANGUAGE JAVA
+reject	reject	CREATE FUNCTION f AS 'foo' LANGUAGE PYTHON USING JAR 'example.jar'
+reject	accept	CALL lake.sys.demo(1, x => 'a')
+accept	accept	ALTER TABLE t RENAME TO new_t
+reject	accept	ALTER TABLE t ADD (id BIGINT, v STRING)
+reject	accept	ALTER TABLE t RENAME id TO new_id
+reject	accept	ALTER TABLE t DROP CONSTRAINT pk
+reject	accept	ALTER TABLE t SET ('a'='x')
+accept	accept	ALTER VIEW v AS SELECT id FROM t
+accept	accept	TRUNCATE TABLE lake.sales.orders
+reject	reject	USE CATALOG lake.sales
+accept	reject	SHOW VIEWS FROM sales
+accept	reject	SHOW CATALOGS LIKE 'x'
+accept	reject	DESCRIBE CATALOG
+accept	accept	DESCRIBE TABLE lake.sales.orders
+accept	accept	SELECT * FROM lake.sales.orders o WHERE EXISTS (SELECT 1 FROM lake.crm.users o WHERE o.id=1)
+accept	accept	SELECT * FROM lake.sales.orders AS `订单`
+accept	accept	SELECT * FROM t WHERE id IS NOT DISTINCT FROM 1
+accept	accept	SELECT id FROM t WHERE name LIKE 'a!' ESCAPE '!' AND id>0
+reject	reject	SELECT id FROM t WHERE v ESCAPE '!'
+accept	accept	SELECT id FROM t WHERE ts >= CURRENT_TIMESTAMP - INTERVAL 1 DAY
+accept	accept	SELECT * FROM t WHERE id IN (SELECT id FROM dim WHERE dt=DATE '2026-01-01')
+reject	reject	SELECT sum(x) OVER (ROWS (SELECT 1) PRECEDING) FROM t
+accept	accept	SELECT SUM(x) OVER (ORDER BY ts ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t
+accept	accept	SELECT * FROM lake.sales.orders AS o LEFT JOIN lake.crm.users AS u ON o.uid=u.id
+accept	accept	SELECT a FROM t WHERE a IN (SELECT a FROM u) AND a IN (SELECT b FROM v)
+accept	accept	SELECT * FROM a EXCEPT (SELECT * FROM b)
+reject	reject	SELECT * EXCEPT(id) FROM t
+accept	accept	SELECT CAST(v AS DECIMAL(10,2)) FROM t
+accept	accept	SELECT CASE 1 WHEN 1 THEN 1 ELSE 2 END
+accept	accept	SELECT CASE k WHEN 'a' THEN 1 ELSE 2 END FROM t
+accept	accept	SELECT CASE WHEN x=1 THEN (SELECT max(v) FROM u) ELSE 0 END FROM t
+accept	accept	MERGE INTO dst AS d USING src AS s ON d.id=s.id WHEN MATCHED THEN UPDATE SET v=s.v WHEN NOT MATCHED THEN INSERT (id,v) VALUES (s.id,s.v)
+accept	accept	MERGE INTO dst USING (SELECT id FROM src) s ON dst.id=s.id WHEN NOT MATCHED THEN INSERT (id) VALUES (s.id)
+accept	accept	MERGE INTO dst USING src ON dst.id=src.id WHEN MATCHED THEN UPDATE SET v=(SELECT max(v) FROM aux)
+reject	reject	MERGE INTO dst USING src ON dst.id=src.id WHEN MATCHED THEN UPDATE SET
+reject	reject	MERGE INTO dst USING src ON dst.id=src.id
+accept	accept	INSERT INTO t VALUES (1, DEFAULT), (2, 'v')
+accept	accept	SELECT * FROM t WHERE id IN (SELECT id FROM u) AND name LIKE 'a%'
+accept	accept	SELECT * FROM lake.sales.orders AS a WHERE EXISTS (SELECT 1 FROM lake.crm.users AS a WHERE a.uid=1)
+reject	reject	SELECT * FROM lake.sales.orders AS o FOR SYSTEM_TIME AS OF o.ts
+accept	accept	SELECT * FROM t AS x JOIN u AS y ON x.id=y.id
+reject	accept	CREATE VIEW v AS SELECT ? AS x
+reject	reject	CREATE OR REPLACE TEMP VIEW v AS SELECT :param AS x
+accept	accept	SELECT * FROM t WHERE id = ?
+reject	accept	SELECT SUM(x) OVER (ROWS ? PRECEDING) FROM t
+accept	reject	SELECT * FROM t WHERE id = :id
+reject	reject	CREATE TABLE t (a INT DEFAULT ?)
+accept	reject	SELECT id FROM t WHERE id IN (SELECT FROM)
+accept	reject	CREATE TABLE t (i INTERVAL DAY TO SECOND)
+accept	accept	SELECT id FROM t WHERE id > 1e3
+reject	reject	SELECT INTERVAL 1
+reject	reject	SELECT * FROM t MATCH_RECOGNIZE (PATTERN (a) WITHIN INTERVAL 1 HOUR DEFINE a AS true)
+reject	accept	SELECT * FROM t MATCH_RECOGNIZE (PATTERN (a) WITHIN INTERVAL '1' HOUR DEFINE a AS true)
+reject	accept	SELECT * FROM t MATCH_RECOGNIZE (PARTITION BY k ORDER BY ts MEASURES FIRST(A.ts) AS start_ts ONE ROW PER MATCH AFTER MATCH SKIP PAST LAST ROW PATTERN (A B{1,3} C+) DEFINE A AS A.id>0, B AS B.id=1, C AS C.id=2) AS m
+reject	accept	SELECT * FROM t MATCH_RECOGNIZE (PATTERN ((a|b)+) DEFINE a AS true)
+reject	reject	SELECT * FROM t MATCH_RECOGNIZE (PATTERN (a |) DEFINE a AS true)
+reject	reject	SELECT * FROM t MATCH_RECOGNIZE (PATTERN ($) DEFINE a AS true)
+accept	reject	UPDATE t AS x SET x.a = 1
+reject	accept	SELECT FLOOR(ts TO HOUR) FROM t
+accept	reject	SELECT FLOOR()
+accept	accept	SELECT SUM(amount) OVER (PARTITION BY id ORDER BY ts ROWS BETWEEN 4 PRECEDING AND CURRENT ROW) FROM t
+accept	accept	SELECT * FROM t WHERE k IN (SELECT id FROM dim)
+accept	accept	SELECT * FROM t WHERE k IN (SELECT 'x' FROM dim)
+reject	accept	SELECT id FROM t WHERE id = ANY (SELECT id FROM dim)
+reject	accept	SELECT f(SELECT id FROM lake.db.src).x FROM other_t
+reject	accept	SELECT f(TABLE src)
+reject	accept	SELECT * FROM TABLE(f(TABLE lake.db.src))
+reject	accept	WITH c AS (SELECT * FROM src) SELECT f(TABLE c) FROM t
+reject	accept	SELECT * FROM t MATCH_RECOGNIZE (PATTERN ({- a -} b) SUBSET u=(a,b) DEFINE a AS TRUE)
+reject	accept	SELECT * FROM orders PIVOT (sum(cost) FOR category IN (1, 2)) p
+reject	accept	INSERT INTO dst (a,b.c) SELECT x,y FROM src
+accept	accept	CREATE TABLE dst LIKE db.src
+reject	reject	CREATE TABLE dst LIKE db.src STORED AS bogus
+accept	reject	CREATE TABLE dst LIKE db.src STORED AS parquet
+reject	reject	CREATE TABLE dst LOCATION 'a' 'b'
+reject	reject	CREATE TABLE dst LOCATION :path
+reject	reject	CREATE TABLE dst (x INT GENERATED ALWAYS AS (:p))
+accept	reject	CREATE TABLE dst (x INT GENERATED ALWAYS AS (y+1))
+reject	reject	CREATE TABLE dst LOCATION 'x' WITH (CREDENTIAL c)
+accept	reject	ALTER TABLE dst ADD IF ! EXISTS PARTITION (p=1)
+reject	reject	ALTER TABLE dst ALTER COLUMN x TYPE BIGINT, y TYPE DOUBLE
+reject	reject	ALTER TABLE dst CHANGE x x INT NOT NULL
+accept	reject	SELECT * FROM t WHERE x IS ! NULL
+accept	reject	SELECT * FROM t WHERE x ! IN (1, 2)
+accept	reject	SELECT * FROM t WHERE x ! BETWEEN 1 AND 3
+accept	accept	SELECT IDENTIFIER('a').b FROM t
+reject	accept	SELECT IDENTIFIER('a').b(1)
+accept	reject	SELECT * FROM IDENTIFIER('db.src') x
+reject	reject	SELECT * FROM db.IDENTIFIER('t')
+reject	reject	SELECT * FROM IDENTIFIER('db').src
+accept	accept	SELECT * FROM identifier i
+accept	accept	SELECT * FROM identifier AS id
+accept	accept	SELECT * FROM foo identifier
+accept	reject	SELECT * FROM identifier('src') JOIN dim ON true
+accept	reject	SELECT * FROM t WHERE x = :id
+reject	accept	SELECT a FROM t WHERE k = ANY (SELECT x FROM b)
+reject	accept	WITH a AS (SELECT * FROM src), a AS (SELECT * FROM dim) SELECT * FROM a
+accept	accept	WITH a AS (SELECT * FROM src), A AS (SELECT * FROM dim) SELECT * FROM a
+accept	accept	SELECT * FROM t PIVOT(sum(a) FOR b IN (1))
+accept	accept	SELECT * FROM t LIMIT 1 OFFSET 2
+reject	accept	SELECT * FROM t OFFSET 2 ROWS FETCH NEXT 3 ROWS ONLY
+accept	accept	SELECT * FROM t NATURAL LEFT JOIN s
+accept	accept	SELECT * FROM t GROUP BY CUBE (id, name)
+accept	reject	SELECT * FROM t WHERE x = ANY()
+accept	accept	SELECT f(a=>1, b=>2)
+reject	reject	SELECT f(a => )
+accept	accept	SELECT * FROM t GROUP BY GROUPING SETS ((a), (b), ())
+accept	accept	SELECT X'0001'
+accept	accept	SELECT 1.E5, .2, 1.
+accept	accept	SELECT TIMESTAMP '2024-01-02'
+reject	accept	SELECT TIME '1:2:3'
+reject	reject	SELECT TIME '24:00:00'
+reject	accept	SELECT * FROM t FETCH NEXT 1 ROWS ONLY
+reject	accept	SELECT * FROM t WHERE x = ALL(SELECT x FROM dim)
+accept	accept	SELECT * FROM t WHERE x = ANY (1,2)
+reject	accept	SELECT * FROM t PIVOT (SUM(cost) FOR category IN ())
+reject	reject	SELECT * FROM t UNPIVOT (cost FOR category IN ())
+accept	accept	SELECT * FROM db.src AS src WHERE x IN (SELECT 1 FROM db.dim)
+reject	accept	EXPLAIN STATEMENT SET BEGIN INSERT INTO a SELECT * FROM src; INSERT INTO b SELECT * FROM dim; END
+accept	accept	EXPLAIN INSERT INTO t SELECT * FROM src
+accept	accept	ANALYZE TABLE t COMPUTE STATISTICS FOR ALL COLUMNS
+accept	accept	SHOW PARTITIONS t PARTITION (p=1)
+accept	accept	SHOW USER FUNCTIONS
+accept	accept	REPLACE TABLE dst AS SELECT * FROM src
+accept	accept	DROP TABLE IF
+accept	accept	DROP TABLE IF EXISTS t
+accept	accept	CREATE TABLE if (id INT)
+reject	reject	DESCRIBE TABLE t AS JSON
+reject	reject	DESCRIBE TABLE EXTENDED t AS JSON
+reject	reject	DROP INDEX i
+accept	reject	DROP INDEX i ON t
+reject	accept	BEGIN STATEMENT SET
+reject	accept	END
+reject	accept	EXPLAIN CHANGELOG_MODE, JSON_EXECUTION_PLAN SELECT * FROM t
+reject	accept	EXPLAIN ESTIMATED_COST, PLAN_ADVICE INSERT INTO dst SELECT * FROM src
+reject	reject	EXPLAIN CHANGELOG_MODE, CHANGELOG_MODE SELECT * FROM t
+reject	reject	EXPLAIN CHANGELOG_MODE, SELECT * FROM t
+reject	accept	EXPLAIN PLAN FOR STATEMENT SET BEGIN INSERT INTO a SELECT * FROM src; END
+reject	accept	EXPLAIN CHANGELOG_MODE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM src; END
+reject	accept	SELECT * FROM t PIVOT(sum(a) FOR b IN (1)) p
+accept	accept	SELECT * FROM t QUALIFY(x,y)
+accept	accept	SELECT IDENTIFIER('a').b FROM lake.t
+reject	accept	SELECT * FROM t WHERE id = ANY (SELECT id FROM dim)
+accept	reject	SELECT * FROM values WITH(k='v')
+accept	accept	SELECT * FROM t WHERE x IS NULL
+accept	accept	SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v) FROM t
+accept	accept	SELECT percentile_disc(0.9) WITHIN GROUP (ORDER BY v DESC NULLS LAST) FROM t
+accept	accept	SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v) FILTER (WHERE v > 0) FROM t
+accept	accept	SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v) OVER (PARTITION BY k) FROM t
+reject	reject	SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v) IGNORE NULLS FROM t
+reject	accept	SELECT percentile_cont(0.5, 0.6) WITHIN GROUP (ORDER BY v) FROM t
+reject	accept	SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY v, k) FROM t
+accept	accept	SELECT percentile_cont(0.5) FROM t
+reject	accept	SELECT sum(x) WITHIN GROUP (ORDER BY x) FROM t
+accept	accept	SELECT * FROM t WHERE k IN (SELECT 'x' AS v)
+reject	accept	SELECT * FROM t WHERE k IN (SELECT 'x' || 'y')
+reject	accept	SELECT * FROM t WHERE k IN (SELECT 'x', 1)
+accept	accept	SELECT * FROM t WHERE k IN (SELECT 'x' 'y')
+accept	accept	SELECT (SELECT 'x')
+reject	accept	SELECT f(SELECT 'x')
+reject	reject	FROM a SELECT where x
+reject	reject	FROM a SELECT having x
+accept	reject	FROM a SELECT having x, y
+accept	reject	FROM a SELECT having x WHERE y
+accept	reject	FROM a SELECT having AS x
+accept	reject	FROM a SELECT having x HAVING y
+reject	reject	FROM a SELECT WHERE a = 1
+reject	reject	FROM a SELECT WHERE x GROUP BY y
+accept	reject	FROM a SELECT a WHERE x
+reject	reject	FROM a SELECT having x ORDER BY y
+accept	reject	FROM a SELECT WHERE x, a
+accept	reject	FROM a SELECT x AS y WHERE x>1
+reject	reject	FROM a SELECT where(x)
+reject	reject	FROM a SELECT having x LIMIT 1
+accept	reject	FROM a SELECT where x SELECT *
+accept	reject	FROM a SELECT having.x
+accept	reject	FROM a SELECT having * 2
+accept	reject	CREATE TEMP TABLE t USING parquet
+reject	reject	CREATE TEMP TABLE t(x INT)
+accept	reject	CREATE TEMP TABLE t(x INT) USING parquet
+reject	reject	CREATE TEMP TABLE t USING parquet AS SELECT 1
+reject	accept	CREATE TABLE t LIKE a.b.c
+reject	accept	CREATE TABLE a.b.c LIKE t
+reject	reject	SELECT * FROM t WITH (k='v')
+accept	reject	SELECT * FROM t WITH (a)
+accept	accept	SELECT * FROM t QUALIFY(a,b)
+reject	accept	SELECT f(TABLE src, 2)
+reject	reject	SELECT f(TABLE (SELECT * FROM t))
+reject	accept	SELECT f(SELECT * FROM t)
+reject	accept	SELECT POSITION(a IN b FROM 1)
+accept	reject	SELECT 1 = ANY()
+reject	accept	SELECT a LIKE SOME()
+accept	reject	SELECT MAP(1,2)
+reject	reject	SELECT TIME '25:01:02'
+reject	accept	SELECT TIME '12:00:00.123456789'
+reject	reject	SELECT DATE '2024-02-31'
+reject	reject	SELECT X'GG'
+accept	reject	SELECT X '1a'
+reject	reject	SELECT * FROM t FETCH FIRST ROW ONLY
+reject	accept	SELECT * FROM t FETCH NEXT ? ROWS ONLY
+reject	accept	SELECT * FROM t GROUP BY ()
+accept	accept	SELECT * FROM t GROUP BY ROLLUP(a, b)
+accept	accept	SELECT * FROM t GROUP BY CUBE(a, b)
+reject	accept	SELECT * FROM t GROUP BY DISTINCT a
+reject	reject	SELECT * FROM t WHERE a IN ()
+accept	accept	SELECT * FROM t WHERE a IN (TABLE t)
+reject	accept	EXPLAIN PLAN FOR SELECT * FROM t
+accept	reject	EXPLAIN DELETE FROM t
+accept	reject	EXPLAIN EXPLAIN SELECT 1
+accept	reject	REPLACE TABLE t (x INT)
+accept	accept	CREATE OR REPLACE TABLE t AS SELECT * FROM src
+accept	accept	DESCRIBE TABLE t a
+accept	reject	DESCRIBE t a
+accept	accept	SELECT LEFT(a,1)
+accept	accept	SELECT GROUPING(a)
+accept	accept	SELECT CURRENT_DATE(1)
+accept	accept	SELECT EXISTS(SELECT * FROM t)
+accept	accept	SELECT (1).foo
+accept	accept	SELECT 1.a
+accept	reject	SELECT 1 NOT LIMIT 1
+accept	accept	SELECT a FROM t WHERE x = ?
+accept	reject	SELECT a LIKE ANY('a','b')
+accept	reject	SELECT a LIKE ALL('x')
+accept	accept	SELECT a LIKE SOME('a','b')
+reject	accept	SELECT a LIKE SOME(SELECT a FROM t)
+accept	reject	SELECT a = SOME()
+accept	accept	SELECT * FROM t LIMIT ?
+reject	accept	SELECT * FROM t OFFSET ? ROWS
+reject	reject	SELECT * FROM t LIMIT 1 FETCH NEXT 2 ROWS ONLY
+accept	reject	SELECT * FROM t PIVOT(a FOR b IN (1))
+reject	reject	SELECT * FROM t UNPIVOT (a FOR b IN ())
+reject	reject	SELECT * FROM t GROUP BY GROUPING SETS()
+reject	accept	SELECT f(TABLE t)
+reject	accept	SELECT f(TABLE t, DESCRIPTOR(ts))
+reject	reject	SELECT f(TABLE (SELECT * FROM src), 1)
+reject	accept	SELECT f(a => TABLE t)
+reject	accept	SELECT f(SELECT * FROM src).a
+reject	accept	SELECT * FROM TABLE(f(TABLE src))
+accept	accept	SELECT 1 = ANY(1,2)
+accept	accept	SELECT 1 IN (1,2)
+reject	accept	SELECT X'AB' 'CD'
+accept	reject	SELECT DATE '0000-01-01'
+reject	reject	SELECT TIMESTAMP '2023-02-29'
+accept	accept	SELECT TIMESTAMP '2024-01-02 1:2:3.4'
+reject	reject	SELECT TIME '1:2'
+accept	accept	SELECT INTERVAL (x + 1) DAY
+accept	reject	SELECT EXISTS
+accept	reject	SELECT UNIQUE
+accept	reject	SELECT EXISTS()
+accept	accept	SELECT EXISTS (a)
+accept	accept	SELECT a.*(x)
+accept	accept	SELECT a.*.x
+reject	accept	SELECT (1).a(2)
+accept	reject	SELECT GROUPING
+accept	accept	SELECT MAP
+accept	accept	SELECT MAP()
+reject	accept	SELECT MAP[1,2]
+accept	reject	SELECT MAP('x',1)
+accept	accept	SELECT TRY_CAST(1 AS INT)
+accept	accept	SELECT TIMESTAMPDIFF(DAY,a,b)
+accept	reject	SELECT POSITION(a+b IN c)
+accept	accept	SELECT OVERLAY(a PLACING 'x' FROM 1 FOR 2)
+reject	accept	INSERT INTO t (a INT,b VARCHAR) SELECT x,y FROM src
+reject	accept	INSERT INTO t (a bla) SELECT x FROM src
+reject	accept	INSERT INTO t (a,b.c) SELECT x,y FROM src
+reject	reject	SELECT * FROM t MATCH_RECOGNIZE (PATTERN ({- a } b) DEFINE a AS TRUE)
+reject	accept	ALTER TABLE t ADD PARTITION(p=1) WITH ('k'='v') PARTITION(p=2)
+accept	accept	ALTER TABLE t DROP PARTITION(p=1), PARTITION(p=2)
+accept	accept	ANALYZE TABLE t PARTITION (p,q=1) COMPUTE STATISTICS FOR COLUMNS a,b
+reject	accept	EXPLAIN PLAN FOR INSERT INTO t SELECT * FROM src
+reject	accept	EXPLAIN STATEMENT SET BEGIN INSERT INTO t SELECT * FROM src; END
+reject	reject	CREATE TEMPORARY TABLE IF NOT EXISTS t (a INT) USING parquet
+reject	reject	SELECT * FROM IDENTIFIER('a').b
+reject	reject	SELECT * FROM t.IDENTIFIER('a')
+reject	reject	SELECT IDENTIFIER('a').*
+accept	reject	SELECT * FROM IDENTIFIER('a')
+accept	reject	SELECT INTERVAL -'3' '3' HOURS
+reject	reject	SELECT * FROM t PIVOT (sum(a) FOR b IN (1)) MATCH_RECOGNIZE (PATTERN (a) DEFINE a AS true)
+reject	reject	SELECT t.*.* FROM t
+reject	reject	SELECT INTERVAL(1) YEAR TO MONTH
+reject	reject	SELECT INTERVAL(1) DAY TO SECOND
+reject	accept	SELECT INTERVAL x DAY
+reject	accept	SELECT INTERVAL (1) YEAR(2)
+accept	accept	SELECT SOME('abc')
+accept	accept	SELECT x LIKE SOME('foo')
+accept	accept	SELECT * FROM t WHERE c LIKE SOME ('foo','bar') AND z=1
+reject	accept	SELECT ARRAY[1,2]
+reject	accept	SELECT MAP[]
+accept	accept	SELECT MAP[1]
+reject	accept	SELECT MAP[1,2,3]
+reject	reject	SELECT a.*.*
+reject	reject	SELECT a.*.b.*
+accept	accept	SELECT a.*.b
+accept	accept	SELECT a.* FROM t
+accept	accept	SELECT * FROM t WHERE a = ANY (1,2) AND b = 1
+accept	accept	SELECT LAG(x) IGNORE NULLS OVER (ORDER BY ts) FROM t
+accept	accept	SELECT * FROM t WHERE id IN (SELECT id FROM dim)
+reject	reject	INSERT INTO t (a INT, b) SELECT x,y FROM src
+reject	accept	INSERT INTO t (a.b) SELECT x FROM src
+accept	reject	SELECT * FROM values WITH (k='v')
+accept	reject	SELECT DISTINCT * EXCEPT (a) FROM t
+accept	accept	SELECT DISTINCT * EXCEPT (SELECT * FROM b)
+accept	reject	SELECT c FROM UNION SELECT a FROM t
+accept	reject	SELECT c FROM union u
+accept	reject	SELECT c FROM union
+accept	reject	SELECT c FROM limit
+accept	reject	SELECT c FROM limit + 1
+accept	accept	SELECT 1 NOT IN (1,2)
+accept	accept	SELECT INTERVAL -'3' HOURS
+reject	accept	SELECT INTERVAL -'foo' HOURS
+reject	reject	SELECT INTERVAL '3' '3' HOURS
+accept	reject	SELECT 1 FROM t GROUP BY NOT WITH ROLLUP
+accept	reject	SELECT * FROM t PIVOT(sum(a) AS FOR b IN (1))
+accept	reject	SELECT * FROM t PIVOT(sum(a) FOR FOR b IN (1))
+accept	reject	SELECT HAVING a
+accept	reject	SELECT TRIM(FROM *)
+reject	reject	SELECT TRIM(FROM (SELECT 'x'))
+accept	reject	SELECT TRIM(FROM (SELECT id FROM t))
+accept	reject	SELECT TRIM(FROM (SELECT 1))
+accept	reject	SELECT TRANSFORM(*) USING
+accept	reject	SELECT TRANSFORM(*) USING 's'
+accept	reject	FROM t LATERAL VIEW explode(arr) e AS SELECT *
+accept	reject	MERGE INTO t AS USING USING s ON true WHEN MATCHED THEN DELETE
+accept	reject	SELECT TRIM(FROM (SELECT 'x' FROM src))
+accept	reject	SELECT TRIM(FROM (SELECT 'x' AS x))
+reject	reject	SELECT TRIM(FROM (SELECT 'x' || 'y'))
+accept	reject	SELECT TRIM(FROM (SELECT 'x' LIMIT 1))
+reject	reject	SELECT TRIM(FROM (SELECT 'x', 1))
+accept	accept	SELECT TRIM(BOTH FROM (SELECT 'x'))
+accept	reject	SELECT TRIM(FROM (SELECT 'x' 'y'))
+accept	reject	SELECT TRIM(FROM (SELECT 'x' AS v FROM t))
+accept	reject	SELECT TRIM(FROM (SELECT DATE '2024-01-01'))
+accept	accept	WITH x AS (SELECT * FROM src LIMIT 1 OFFSET 2) SELECT * FROM x
+accept	reject	WITH x AS (SELECT * FROM src) FROM x SELECT *
+accept	reject	WITH c AS (SELECT * FROM src) MERGE INTO dst d USING c s ON d.id=s.id WHEN MATCHED THEN DELETE
+accept	accept	MERGE INTO dst d USING src s ON d.id=s.id WHEN MATCHED THEN UPDATE SET v=s.v
+accept	accept	UPDATE dst AS d SET v=(SELECT max(v) FROM src s)
+accept	accept	DELETE FROM dst d WHERE id IN (SELECT id FROM src s)
+accept	reject	CREATE GLOBAL TEMPORARY VIEW v AS SELECT * FROM src
+reject	accept	CREATE TEMPORARY TABLE raw_events (id INT) WITH ('connector'='datagen')
+reject	accept	DROP TEMPORARY VIEW v
+accept	accept	INSERT OVERWRITE dst SELECT * FROM src
+accept	accept	WITH a AS (SELECT * FROM src) SELECT * FROM ```a```
+accept	reject	EXPLAIN WITH x AS (SELECT * FROM src) FROM x INSERT INTO a SELECT * INSERT OVERWRITE TABLE b SELECT *
+accept	accept	EXPLAIN INSERT OVERWRITE dst SELECT * FROM src
+reject	accept	EXECUTE STATEMENT SET BEGIN INSERT OVERWRITE a SELECT * FROM src; INSERT INTO b SELECT * FROM dim; END
+accept	accept	WITH a AS (SELECT * FROM src) SELECT * FROM a JOIN db.a t ON true
