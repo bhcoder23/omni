@@ -81,7 +81,7 @@ func (p *parser) command(s *Statement) error {
 		}
 		return p.literal()
 	case "MERGE":
-		return p.merge()
+		return p.merge(s)
 	case "CALL":
 		parts, err := p.path()
 		if err != nil {
@@ -152,18 +152,20 @@ func (p *parser) command(s *Statement) error {
 		}
 		if p.match("DATABASE") {
 			p.match("EXTENDED")
-		} else if s.Kind == "DESCRIBE" && p.match("TABLE") {
-			parts, err := p.path()
-			if err != nil {
+		} else {
+			table := s.Kind == "DESCRIBE" && p.match("TABLE")
+			if !table {
+				p.match("EXTENDED")
+			}
+			if err := p.name(false); err != nil {
 				return err
 			}
-			s.Object = parts
-			if p.cur().identifier() {
-				_, err = p.path()
+			s.Object = p.names[len(p.names)-1].Parts
+			if table && p.cur().identifier() {
+				_, err := p.path()
+				return err
 			}
-			return err
-		} else {
-			p.match("EXTENDED")
+			return nil
 		}
 	case "SHOW":
 		switch {
@@ -211,11 +213,15 @@ func (p *parser) command(s *Statement) error {
 	default:
 		return p.err("unsupported command")
 	}
+	start := p.cur().Start
 	parts, err := p.path()
 	if err != nil {
 		return err
 	}
 	s.Object = parts
+	if s.Kind == "DROP_VIEW" || s.Kind == "DROP_TABLE" {
+		p.names = append(p.names, NameRef{Loc: Loc{start, p.end()}, Parts: parts, Write: true})
+	}
 	if s.Kind == "SHOW" {
 		return p.like()
 	}
@@ -269,7 +275,7 @@ func (p *parser) assignments(qualified bool) error {
 }
 
 // SqlMerge permits one update followed by an optional insert, or one insert.
-func (p *parser) merge() error {
+func (p *parser) merge(s *Statement) error {
 	if err := p.expect("INTO"); err != nil {
 		return err
 	}
@@ -301,6 +307,7 @@ func (p *parser) merge() error {
 		if err := p.expect("UPDATE"); err != nil {
 			return err
 		}
+		s.MergeActions = append(s.MergeActions, "UPDATE")
 		if err := p.assignments(true); err != nil {
 			return err
 		}
@@ -313,6 +320,7 @@ func (p *parser) merge() error {
 			return err
 		}
 	}
+	s.MergeActions = append(s.MergeActions, "INSERT")
 	if p.cur().text == "(" && p.toks[p.i+1].key() != "VALUES" {
 		if err := p.columns(); err != nil {
 			return err

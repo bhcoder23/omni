@@ -30,7 +30,8 @@ type NameRef struct {
 }
 
 type Statement struct {
-	Temporary bool // explicit TEMPORARY declaration or DROP
+	MergeActions []string // one action per WHEN, in source order
+	Temporary    bool     // explicit TEMPORARY declaration or DROP
 	Loc
 	Kind   string
 	Object []string // object addressed by a catalog or session command

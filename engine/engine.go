@@ -34,6 +34,8 @@ const (
 	StarRocks
 	TiDB
 	Trino
+	Spark
+	Flink
 	kindEnd
 )
 
@@ -62,6 +64,8 @@ var names = [kindEnd]string{
 	StarRocks:     "STARROCKS",
 	TiDB:          "TIDB",
 	Trino:         "TRINO",
+	Spark:         "SPARK",
+	Flink:         "FLINK",
 }
 
 // String returns the engine's name in capitals, as messages spell it.

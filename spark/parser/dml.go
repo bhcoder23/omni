@@ -243,6 +243,7 @@ func (p *Parser) parseInsertIntoWithTable(allowOptionalTable bool) (string, erro
 	if p.cur().Kind != kwREPLACE {
 		return target, p.parseInsertColumns()
 	}
+	p.names[len(p.names)-1].Overwrite = true
 	return target, p.parseInsertReplace()
 }
 
@@ -457,7 +458,7 @@ func (p *Parser) parseMergeIntoTable() (Statement, error) {
 	// matchedClause* notMatchedClause* notMatchedBySourceClause*
 	// Every non-final clause of each kind must specify an AND condition,
 	// and at least one WHEN clause is required (Spark MERGE_WITHOUT_WHEN).
-	whenCount := 0
+	var actions []StmtKind
 	prevUnconditional := false
 	for p.cur().Kind == kwWHEN && p.peek(1).Kind == kwMATCHED {
 		if prevUnconditional {
@@ -475,11 +476,11 @@ func (p *Parser) parseMergeIntoTable() (Statement, error) {
 		if _, err := p.expect(kwTHEN); err != nil {
 			return nil, err
 		}
+		actions = append(actions, StmtKind(strings.ToUpper(p.cur().Text)))
 		if err := p.parseMatchedAction(); err != nil {
 			return nil, err
 		}
 		prevUnconditional = !hasCond
-		whenCount++
 	}
 	prevUnconditional = false
 	for p.cur().Kind == kwWHEN && p.isNotAt(1) && p.peek(2).Kind == kwMATCHED &&
@@ -504,11 +505,11 @@ func (p *Parser) parseMergeIntoTable() (Statement, error) {
 		if _, err := p.expect(kwTHEN); err != nil {
 			return nil, err
 		}
+		actions = append(actions, StmtInsert)
 		if err := p.parseNotMatchedAction(); err != nil {
 			return nil, err
 		}
 		prevUnconditional = !hasCond
-		whenCount++
 	}
 	prevUnconditional = false
 	for p.cur().Kind == kwWHEN && p.isNotAt(1) && p.peek(2).Kind == kwMATCHED &&
@@ -531,16 +532,16 @@ func (p *Parser) parseMergeIntoTable() (Statement, error) {
 		if _, err := p.expect(kwTHEN); err != nil {
 			return nil, err
 		}
+		actions = append(actions, StmtKind(strings.ToUpper(p.cur().Text)))
 		if err := p.parseNotMatchedBySourceAction(); err != nil {
 			return nil, err
 		}
 		prevUnconditional = !hasCond
-		whenCount++
 	}
-	if whenCount == 0 {
+	if len(actions) == 0 {
 		return nil, p.errorf("MERGE statement requires at least one WHEN clause")
 	}
-	return &ParsedStmt{Kind: StmtMerge, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
+	return &ParsedStmt{Kind: StmtMerge, MergeActions: actions, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
 }
 
 // isNotAt reports whether the token at offset is MERGE's errorCapturingNot
@@ -644,7 +645,7 @@ func (p *Parser) parseLoadData() (Statement, error) {
 	if err := p.parseStringLit(); err != nil {
 		return nil, err
 	}
-	p.match(kwOVERWRITE)
+	overwrite := p.match(kwOVERWRITE)
 	if _, err := p.expect(kwINTO); err != nil {
 		return nil, err
 	}
@@ -660,6 +661,7 @@ func (p *Parser) parseLoadData() (Statement, error) {
 			return nil, err
 		}
 	}
+	p.names[len(p.names)-1].Overwrite = overwrite
 	return &ParsedStmt{Kind: StmtLoadData, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
 }
 

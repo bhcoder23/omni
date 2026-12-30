@@ -1175,7 +1175,7 @@ func (p *Parser) parseDropStatement() (Statement, error) {
 		kind = StmtDropFunction
 	}
 	p.matchIfExists()
-	target, err := p.parseIdentifierReference()
+	target, parts, loc, _, err := p.parseIdentifierReferenceParts()
 	if err != nil {
 		return nil, err
 	}
@@ -1185,7 +1185,10 @@ func (p *Parser) parseDropStatement() (Statement, error) {
 	case StmtDropNamespace:
 		p.match(kwCASCADE, kwRESTRICT)
 	}
-	return p.stmtFrom(start, kind, "", target), nil
+	stmt := p.stmtFrom(start, kind, "", target)
+	stmt.Object = parts
+	stmt.TargetLoc = loc
+	return stmt, nil
 }
 
 func (p *Parser) parseDropIndex(start int) (Statement, error) {

@@ -50,6 +50,7 @@ func TestValuesPackages(t *testing.T) {
 		engine.Doris:         {"doris/analysis", "doris/completion"},
 		engine.DynamoDB:      {"dynamodb/analysis", "dynamodb/completion"},
 		engine.Elasticsearch: {"elasticsearch/analysis"},
+		engine.Flink:         {"flink/analysis"},
 		engine.Hive:          {"hive/analysis"},
 		engine.MariaDB:       {"mariadb/analysis", "mariadb/completion", "mariadb/review", "mariadb/v1review"},
 		engine.MongoDB:       {"mongo/analysis", "mongo/completion"},
@@ -62,6 +63,7 @@ func TestValuesPackages(t *testing.T) {
 		engine.Redshift:      {"redshift/analysis", "redshift/completion", "redshift/v1review"},
 		engine.Snowflake:     {"snowflake/analysis", "snowflake/completion", "snowflake/review", "snowflake/v1review"},
 		engine.Spanner:       {"spanner/analysis", "spanner/deparse"},
+		engine.Spark:         {"spark/analysis"},
 		engine.StarRocks:     {"starrocks/analysis", "starrocks/completion"},
 		engine.TiDB:          {"tidb/analysis", "tidb/completion", "tidb/review", "tidb/v1review"},
 		engine.Trino:         {"trino/analysis", "trino/completion", "trino/deparse"},
@@ -105,6 +107,7 @@ func TestCapabilityKinds(t *testing.T) {
 		has  func(engine.Kind) bool
 		want []engine.Kind
 	}{
+		"TableReferenceResolver": {has: has[analysis.TableReferenceResolver], want: []engine.Kind{engine.Spark, engine.Flink}},
 		"AccessResolver": {
 			has:  has[analysis.AccessResolver],
 			want: []engine.Kind{engine.BigQuery, engine.Cassandra, engine.MariaDB, engine.MSSQL, engine.MySQL, engine.OceanBase, engine.Oracle, engine.Postgres, engine.Redshift, engine.Snowflake, engine.Spanner, engine.TiDB, engine.Trino},

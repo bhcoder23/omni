@@ -31,7 +31,7 @@ type NameRef struct {
 	Kind NameKind
 	// Write is true for a DML target or the object a CREATE statement defines.
 	Write     bool
-	Overwrite bool // INSERT OVERWRITE on this sink only
+	Overwrite bool // INSERT OVERWRITE, REPLACE WHERE or LOAD DATA OVERWRITE
 	// Dynamic preserves the range of an IDENTIFIER expression with no static name.
 	Dynamic bool
 	Alias   string // direct table alias, unquoted
@@ -116,12 +116,14 @@ type InsertBranch struct {
 // ParsedStmt is a concrete parsed Spark SQL statement node carrying its
 // statement kind, optional target name/text metadata, and source span.
 type ParsedStmt struct {
-	Temporary   bool // explicit TEMPORARY table or view declaration
-	Global      bool // GLOBAL TEMPORARY VIEW
-	Kind        StmtKind
-	Names       []NameRef // all references in this statement, in parser order
-	SharedNames []NameRef // common prefix of Names for multi-insert only
-	Inserts     []InsertBranch
+	Object       []string   // unquoted USE, SET CATALOG or DROP name
+	MergeActions []StmtKind // one action per WHEN, in source order
+	Temporary    bool       // explicit TEMPORARY table or view declaration
+	Global       bool       // GLOBAL TEMPORARY VIEW
+	Kind         StmtKind
+	Names        []NameRef // all references in this statement, in parser order
+	SharedNames  []NameRef // common prefix of Names for multi-insert only
+	Inserts      []InsertBranch
 	// ObjectType is the kind of object named in the statement where Kind does not specify it.
 	ObjectType string
 	Target     string

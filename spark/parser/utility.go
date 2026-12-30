@@ -12,17 +12,17 @@ func (p *Parser) parseUse() (Statement, error) {
 	if p.isNamespace() && !p.isStatementEndAt(1) {
 		cp := p.save()
 		p.advance()
-		if target, err := p.parseIdentifierReference(); err == nil && p.isStatementEnd() {
-			return &ParsedStmt{Kind: StmtUse, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
+		if target, parts, _, _, err := p.parseIdentifierReferenceParts(); err == nil && p.isStatementEnd() {
+			return &ParsedStmt{Kind: StmtUse, Object: parts, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
 		}
 		p.restore(cp)
 	}
 
-	target, err := p.parseIdentifierReference()
+	target, parts, _, _, err := p.parseIdentifierReferenceParts()
 	if err != nil {
 		return nil, err
 	}
-	return &ParsedStmt{Kind: StmtUse, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
+	return &ParsedStmt{Kind: StmtUse, Object: parts, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
 }
 
 func (p *Parser) isStatementEndAt(offset int) bool {
@@ -38,18 +38,20 @@ func (p *Parser) parseSetCatalog() (Statement, error) {
 	if _, err := p.expect(kwCATALOG); err != nil {
 		return nil, err
 	}
-	var target string
+	var target, catalog string
 	var err error
 	if p.isStringLit() {
 		target = p.cur().Text
+		catalog = unquoteStringLit(target)
 		err = p.parseStringLit()
 	} else {
 		target, err = p.parseIdentifier()
+		catalog = unquoteIdentPart(target)
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &ParsedStmt{Kind: StmtSetCatalog, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
+	return &ParsedStmt{Kind: StmtSetCatalog, Object: []string{catalog}, Target: target, Loc: Loc{Start: start, End: p.prevEnd()}}, nil
 }
 
 // parseSetResetStatement implements setResetStatement from SqlBaseParser.g4:
@@ -564,7 +566,7 @@ func (p *Parser) tryParseDescribeRelationBody() (string, bool) {
 }
 
 func (p *Parser) parseDescribeRelationTail() (string, error) {
-	target, err := p.parseIdentifierReference()
+	target, parts, loc, _, err := p.parseIdentifierReferenceParts()
 	if err != nil {
 		return "", err
 	}
@@ -585,6 +587,7 @@ func (p *Parser) parseDescribeRelationTail() (string, error) {
 			return "", err
 		}
 	}
+	p.recordTableRef(parts, loc)
 	return target, nil
 }
 

@@ -25,6 +25,7 @@ import (
 	dynamodbcompletion "github.com/bytebase/omni/dynamodb/completion"
 	elasticsearchanalysis "github.com/bytebase/omni/elasticsearch/analysis"
 	"github.com/bytebase/omni/engine"
+	flinkanalysis "github.com/bytebase/omni/flink/analysis"
 	hiveanalysis "github.com/bytebase/omni/hive/analysis"
 	mariadbanalysis "github.com/bytebase/omni/mariadb/analysis"
 	mariadbcompletion "github.com/bytebase/omni/mariadb/completion"
@@ -64,6 +65,7 @@ import (
 	snowflakev1review "github.com/bytebase/omni/snowflake/v1review"
 	spanneranalysis "github.com/bytebase/omni/spanner/analysis"
 	spannerdeparse "github.com/bytebase/omni/spanner/deparse"
+	sparkanalysis "github.com/bytebase/omni/spark/analysis"
 	starrocksanalysis "github.com/bytebase/omni/starrocks/analysis"
 	starrockscompletion "github.com/bytebase/omni/starrocks/completion"
 	tidbanalysis "github.com/bytebase/omni/tidb/analysis"
@@ -85,6 +87,7 @@ var values = map[engine.Kind][]any{
 	engine.Doris:         {dorisanalysis.Engine, doriscompletion.Engine},
 	engine.DynamoDB:      {dynamodbanalysis.Engine, dynamodbcompletion.Engine},
 	engine.Elasticsearch: {elasticsearchanalysis.Engine},
+	engine.Flink:         {flinkanalysis.Engine},
 	engine.Hive:          {hiveanalysis.Engine},
 	engine.MariaDB:       {mariadbanalysis.Engine, mariadbcompletion.Engine, mariadbreview.Engine, mariadbv1review.Engine},
 	engine.MongoDB:       {mongoanalysis.Engine, mongocompletion.Engine},
@@ -97,6 +100,7 @@ var values = map[engine.Kind][]any{
 	engine.Redshift:      {redshiftanalysis.Engine, redshiftcompletion.Engine, redshiftv1review.Engine},
 	engine.Snowflake:     {snowflakeanalysis.Engine, snowflakecompletion.Engine, snowflakereview.Engine, snowflakev1review.Engine},
 	engine.Spanner:       {spanneranalysis.Engine, spannerdeparse.Engine},
+	engine.Spark:         {sparkanalysis.Engine},
 	engine.StarRocks:     {starrocksanalysis.Engine, starrockscompletion.Engine},
 	engine.TiDB:          {tidbanalysis.Engine, tidbcompletion.Engine, tidbreview.Engine, tidbv1review.Engine},
 	engine.Trino:         {trinoanalysis.Engine, trinocompletion.Engine, trinodeparse.Engine},
