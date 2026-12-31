@@ -189,7 +189,33 @@ func (p *Parser) isCTEInScope(name string) bool {
 	return false
 }
 
+// Spark resolves IDENTIFIER against the multipart name grammar. Only
+// a single string literal is safe to resolve without evaluating expressions.
+func (p *Parser) literalIdentifier(loc Loc) []string {
+	if p.pos < 4 || p.toks[p.pos-4].Start != loc.Start || p.prevEnd() != loc.End {
+		return nil
+	}
+	lit := p.toks[p.pos-2]
+	if lit.Kind != tokString && lit.Kind != tokDoubleQuoted {
+		return nil
+	}
+	value := unquoteStringLit(lit.Text)
+	toks, err := lex(value)
+	if err != nil {
+		return nil
+	}
+	inner := Parser{src: value, toks: toks}
+	_, parts, _, err := inner.parseMultipartIdentifierParts()
+	if err != nil || inner.cur().Kind != tokEOF {
+		return nil
+	}
+	return parts
+}
+
 func (p *Parser) recordTableRef(parts []string, loc Loc) {
+	if len(parts) == 0 {
+		parts = p.literalIdentifier(loc)
+	}
 	if len(parts) == 0 {
 		p.names = append(p.names, NameRef{TableRef: TableRef{Loc: loc}, Dynamic: true})
 		return
@@ -223,6 +249,10 @@ func (p *Parser) recordRoutineRef(kind NameKind, parts []string, loc Loc) {
 func (p *Parser) parseNamedTable() (string, error) {
 	raw, parts, loc, dyn, err := p.parseIdentifierReferenceParts()
 	if err == nil {
+		if dyn {
+			parts = p.literalIdentifier(loc)
+			dyn = len(parts) == 0
+		}
 		p.names = append(p.names, NameRef{TableRef: TableRef{Parts: parts, Loc: loc}, Write: true, Dynamic: dyn})
 	}
 	return raw, err

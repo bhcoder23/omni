@@ -351,7 +351,7 @@ func (p *Parser) parseShow() (Statement, error) {
 
 	case kwTBLPROPERTIES:
 		p.advance()
-		if _, err := p.parseIdentifierReference(); err != nil {
+		if err := p.parseSourceTable(); err != nil {
 			return nil, err
 		}
 		if p.match(tokLParen) {
@@ -368,14 +368,21 @@ func (p *Parser) parseShow() (Statement, error) {
 		if !p.match(kwFROM, kwIN) {
 			return nil, p.errorf("expected FROM or IN after SHOW COLUMNS")
 		}
-		if _, err := p.parseIdentifierReference(); err != nil {
+		_, parts, loc, _, err := p.parseIdentifierReferenceParts()
+		if err != nil {
 			return nil, err
 		}
 		if p.match(kwFROM, kwIN) {
-			if _, err := p.parseMultipartIdentifier(); err != nil {
+			_, namespace, _, err := p.parseMultipartIdentifierParts()
+			if err != nil {
 				return nil, err
 			}
+			// SHOW COLUMNS FROM t IN db names t at its own source span.
+			if len(parts) == 1 {
+				parts = append(namespace, parts...)
+			}
 		}
+		p.recordTableRef(parts, loc)
 
 	case kwVIEWS:
 		p.advance()
@@ -390,7 +397,7 @@ func (p *Parser) parseShow() (Statement, error) {
 
 	case kwPARTITIONS:
 		p.advance()
-		if _, err := p.parseIdentifierReference(); err != nil {
+		if err := p.parseSourceTable(); err != nil {
 			return nil, err
 		}
 		if p.cur().Kind == kwPARTITION {
@@ -404,7 +411,7 @@ func (p *Parser) parseShow() (Statement, error) {
 		if _, err := p.expect(kwTABLE); err != nil {
 			return nil, err
 		}
-		if _, err := p.parseIdentifierReference(); err != nil {
+		if err := p.parseSourceTable(); err != nil {
 			return nil, err
 		}
 		if p.match(kwAS) {

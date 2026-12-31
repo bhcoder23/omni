@@ -54,6 +54,7 @@ func (p *parser) literal() error {
 // SqlUseDatabase, SqlSet, SqlReset and metadata commands from parserImpls.ftl.
 // Metadata names are distinct from relations read by a query.
 func (p *parser) command(s *Statement) error {
+	var table bool
 	s.Kind = p.cur().key()
 	p.i++
 	switch s.Kind {
@@ -153,7 +154,7 @@ func (p *parser) command(s *Statement) error {
 		if p.match("DATABASE") {
 			p.match("EXTENDED")
 		} else {
-			table := s.Kind == "DESCRIBE" && p.match("TABLE")
+			table = s.Kind == "DESCRIBE" && p.match("TABLE")
 			if !table {
 				p.match("EXTENDED")
 			}
@@ -173,21 +174,22 @@ func (p *parser) command(s *Statement) error {
 			if !p.match("TABLE", "VIEW", "CATALOG") {
 				return p.err("expected TABLE, VIEW or CATALOG")
 			}
+			table = p.toks[p.i-1].key() != "CATALOG"
 		case p.match("CURRENT"):
 			if !p.match("DATABASE", "CATALOG") {
 				return p.err("expected DATABASE or CATALOG")
 			}
 			return nil
 		case p.match("COLUMNS"):
+			table = true
 			if !p.match("FROM", "IN") {
 				return p.err("expected FROM or IN")
 			}
 		case p.match("PARTITIONS"):
-			parts, err := p.path()
-			if err != nil {
+			if err := p.name(false); err != nil {
 				return err
 			}
-			s.Object = parts
+			s.Object = p.names[len(p.names)-1].Parts
 			if p.match("PARTITION") {
 				return p.properties(false)
 			}
@@ -219,8 +221,9 @@ func (p *parser) command(s *Statement) error {
 		return err
 	}
 	s.Object = parts
-	if s.Kind == "DROP_VIEW" || s.Kind == "DROP_TABLE" {
-		p.names = append(p.names, NameRef{Loc: Loc{start, p.end()}, Parts: parts, Write: true})
+	drop := s.Kind == "DROP_VIEW" || s.Kind == "DROP_TABLE"
+	if drop || table {
+		p.names = append(p.names, NameRef{Loc: Loc{start, p.end()}, Parts: parts, Write: drop})
 	}
 	if s.Kind == "SHOW" {
 		return p.like()

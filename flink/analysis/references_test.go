@@ -2,9 +2,10 @@ package analysis
 
 import (
 	"context"
-	common "github.com/bytebase/omni/analysis"
 	"slices"
 	"testing"
+
+	common "github.com/bytebase/omni/analysis"
 )
 
 func TestTableReferencesSession(t *testing.T) {
@@ -22,5 +23,32 @@ func TestTableReferencesSession(t *testing.T) {
 	}
 	if !slices.Equal(refs[4][0].Actions, []common.StatementType{common.Update, common.Insert}) {
 		t.Fatal(refs)
+	}
+}
+
+func TestScriptPositions(t *testing.T) {
+	const sql = "; -- 注释;\r\n SELECT 'a;b'; EXECUTE STATEMENT SET BEGIN INSERT INTO a SELECT * FROM src; INSERT INTO b SELECT * FROM dim; END; SELECT * FROM last_t;"
+	statements, err := Engine.Parse(sql)
+	if err != nil || len(statements) != 3 {
+		t.Fatal(statements, err)
+	}
+	refs, err := Engine.TableReferences(t.Context(), common.QuerySpanRequest{}, statements)
+	if err != nil || len(refs[1]) != 4 || len(refs[2]) != 1 {
+		t.Fatal(refs, err)
+	}
+	for _, rows := range refs {
+		for _, r := range rows {
+			if sql[r.Range.Start:r.Range.End] != r.Resource.Table {
+				t.Fatal(r)
+			}
+		}
+	}
+	const broken = "SELECT '中文';\r\nSELECT * FROM ;\n SELECT 1;\nSELECT 'unclosed"
+	ds := Engine.Diagnose(broken)
+	if len(ds) != 2 || ds[0].Start != (common.Position{Line: 2, Column: 15}) || ds[1].Start != (common.Position{Line: 4, Column: 8}) {
+		t.Fatal(ds)
+	}
+	if got, err := Engine.Parse(broken); got != nil || err == nil {
+		t.Fatal(got, err)
 	}
 }

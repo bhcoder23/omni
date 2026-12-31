@@ -804,7 +804,7 @@ func (p *Parser) parseAlterTable() (Statement, error) {
 	if _, err := p.expect(kwTABLE); err != nil {
 		return nil, err
 	}
-	target, err := p.parseIdentifierReference()
+	target, err := p.parseNamedTable()
 	if err != nil {
 		return nil, err
 	}

@@ -7,12 +7,13 @@ import "context"
 // Missing defaults remain empty. Range is relative to the original script.
 // A read has no Actions. A MERGE carries one action per WHEN, in order.
 type TableReference struct {
-	Resource  ColumnResource
-	Range     ByteRange
-	Alias     string
-	Actions   []StatementType
-	Overwrite bool
-	Temporary bool
+	Resource     ColumnResource
+	Range        ByteRange
+	Alias        string
+	Actions      []StatementType
+	Overwrite    bool
+	Temporary    bool
+	MetadataOnly bool // SHOW or DESCRIBE inspects an object without consuming its rows
 }
 
 // TableReferenceResolver resolves the parsed script in session order, with

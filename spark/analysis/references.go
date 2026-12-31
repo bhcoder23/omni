@@ -49,9 +49,9 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 				return nil, fmt.Errorf("statement %d: dynamic DROP target", i+1)
 			}
 			names = []parser.NameRef{{TableRef: parser.TableRef{Parts: n.Object, Loc: n.TargetLoc}, Write: true}}
-		case parser.StmtExplain, parser.StmtShow, parser.StmtSet, parser.StmtReset:
+		case parser.StmtExplain, parser.StmtCreateNamespace, parser.StmtSet, parser.StmtReset:
 			continue
-		case parser.StmtDescribe, parser.StmtQuery, parser.StmtInsert, parser.StmtMultiInsert, parser.StmtUpdate, parser.StmtDelete, parser.StmtMerge, parser.StmtCreateView, parser.StmtCreateTable, parser.StmtCreateTableLike, parser.StmtReplaceTable, parser.StmtTruncate, parser.StmtLoadData:
+		case parser.StmtShow, parser.StmtAlterTable, parser.StmtDescribe, parser.StmtQuery, parser.StmtInsert, parser.StmtMultiInsert, parser.StmtUpdate, parser.StmtDelete, parser.StmtMerge, parser.StmtCreateView, parser.StmtCreateTable, parser.StmtCreateTableLike, parser.StmtReplaceTable, parser.StmtTruncate, parser.StmtLoadData:
 		default:
 			return nil, fmt.Errorf("statement %d: unsupported Spark table references for %s", i+1, n.Kind)
 		}
@@ -77,7 +77,11 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 					declaration = key
 				}
 			}
-			r := analysis.TableReference{Range: analysis.ByteRange{Start: stmt.Start + name.Loc.Start, End: stmt.Start + name.Loc.End}, Temporary: local, Alias: name.Alias, Overwrite: name.Overwrite}
+			r := analysis.TableReference{
+				MetadataOnly: n.Kind == parser.StmtShow || n.Kind == parser.StmtDescribe,
+				Range:        analysis.ByteRange{Start: stmt.Start + name.Loc.Start, End: stmt.Start + name.Loc.End}, Temporary: local,
+				Alias: name.Alias, Overwrite: name.Overwrite,
+			}
 			if local {
 				r.Resource = key
 			} else {

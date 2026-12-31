@@ -381,11 +381,15 @@ func (p *parser) alter(s *Statement) error {
 			return err
 		}
 	}
+	start := p.cur().Start
 	obj, err := p.path()
 	if err != nil {
 		return err
 	}
 	s.Object = obj
+	if kind == "TABLE" {
+		p.names = append(p.names, NameRef{Loc: Loc{start, p.end()}, Parts: obj, Write: true})
+	}
 	switch {
 	case kind == "VIEW" && p.match("AS"):
 		return p.query()

@@ -42,8 +42,8 @@ The Hive and Databricks comparisons are informational.
 The Spark parser is a mechanical derivative of Omni's Databricks parser at
 e3b0eaeba, with a Spark 3.5.3 statement grammar. Inspect the Names slice on
 each ParsedStmt. Each occurrence keeps its byte span, so a table written
-and read in one statement has distinct entries. Dynamic table expressions
-are marked Dynamic with no resolved parts. Spark 3.5.3 distinguishes a
+and read in one statement has distinct entries. A single literal in IDENTIFIER is parsed as a multipart name.
+Other expressions remain Dynamic with no resolved parts. Spark 3.5.3 distinguishes a
 field access on an expression from a multipart relation name. A dynamic
 name may stand for the whole relation but cannot be one part of it.
 
@@ -68,14 +68,16 @@ Both parsers attach a direct physical table alias to its occurrence.
 Different query levels can use the same alias. These annotations alone
 do not resolve columns or provide cursor-visible completion scopes.
 
-Neither parser is registered as a production engine. Do not authorize SQL
-from these results. The native suite compares syntax decisions. The Go tests
+The fork registers both analysis engines for parsing, diagnostics, statement
+ranges, classification and table references. Neither implements AccessResolver.
+Do not authorize SQL from these results. The native suite compares syntax decisions. The Go tests
 separately check object roles, visibility and byte ranges.
 
 From the repository root run
 
 ```sh
-go test -race ./spark/... ./flink/...
+go test -race ./spark/... ./flink/... ./engines
+go test ./engines -run TestSQLReferences -bench BenchmarkSQLReferences -benchmem
 go test -p 1 ./spark/parser ./flink/parser -run '^$' -bench BenchmarkParse -benchmem
 ```
 
@@ -91,7 +93,7 @@ comes from Databricks and Hive and does not estimate production coverage.
 Read each statement's Names in isolation. Write marks a target occurrence.
 Overwrite additionally identifies INSERT OVERWRITE on that sink, including
 when adjacent branches use INSERT INTO. Neither flag describes individual
-MERGE actions. An alias on a derived table belongs to the query result,
+MERGE actions. MergeActions preserves the actions in WHEN order. An alias on a derived table belongs to the query result,
 so it does not replace the alias on a nested physical source.
 
 Temporary records explicit temporary declarations. Spark Global marks a
@@ -105,3 +107,21 @@ these in order and must not globally discard every occurrence of v.
 EXPLAIN describes a plan. Its nested insert targets do not imply execution.
 The Spark Inner statement has its own Names and multi-insert branches.
 The Flink statement set keeps the branch slices on the EXPLAIN statement.
+
+Pass Engine.Parse results directly to Engine.TableReferences. The resolver
+keeps one result per statement and returns script-relative byte ranges.
+For a table-specific SHOW or DESCRIBE, the reference identifies the object
+being inspected. It is not evidence that rows were read. SHOW TABLES and
+CREATE DATABASE have no table reference. Classify statements separately.
+A missing schema after a catalog switch stays empty until USE sets it.
+A dynamic Spark IDENTIFIER may produce an analysis error even for valid SQL.
+
+## Lean Go module
+
+Run `scripts/export-sql.sh /path/to/new-directory` from the source checkout.
+It uses Go's package graph to copy the runtime sources and embedded files
+for Spark and Flink analysis and Trino analysis and completion, plus LICENSE.
+It builds the result with Go 1.25.7. Run tests on the source checkout.
+The export keeps the upstream module path so consumers can pin the fork
+with a versioned module replacement. Update the export from source, never
+edit generated snapshots.

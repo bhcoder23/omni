@@ -41,10 +41,9 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 				return nil, fmt.Errorf("statement %d: unsupported namespace", i+1)
 			}
 			continue
-		case "DROP_VIEW", "DROP_TABLE", "DESCRIBE", "DESC":
-		case "EXPLAIN", "SHOW", "SET", "RESET", "BEGIN", "END":
+		case "EXPLAIN", "CREATE_DATABASE", "SET", "RESET", "BEGIN", "END":
 			continue
-		case "QUERY", "INSERT", "STATEMENT_SET", "UPDATE", "DELETE", "MERGE", "CREATE_VIEW", "CREATE_TABLE", "REPLACE_TABLE", "TRUNCATE":
+		case "SHOW", "ALTER_TABLE", "DROP_VIEW", "DROP_TABLE", "DESCRIBE", "DESC", "QUERY", "INSERT", "STATEMENT_SET", "UPDATE", "DELETE", "MERGE", "CREATE_VIEW", "CREATE_TABLE", "REPLACE_TABLE", "TRUNCATE":
 		default:
 			return nil, fmt.Errorf("statement %d: unsupported Flink table references for %s", i+1, n.Kind)
 		}
@@ -54,7 +53,11 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 			if err != nil {
 				return nil, fmt.Errorf("statement %d: %w", i+1, err)
 			}
-			r := analysis.TableReference{Resource: key, Range: analysis.ByteRange{Start: stmt.Start + name.Start, End: stmt.Start + name.End}, Temporary: temporary[key], Alias: name.Alias, Overwrite: name.Overwrite}
+			r := analysis.TableReference{
+				MetadataOnly: n.Kind == "SHOW" || n.Kind == "DESCRIBE" || n.Kind == "DESC",
+				Resource:     key, Range: analysis.ByteRange{Start: stmt.Start + name.Start, End: stmt.Start + name.End}, Temporary: temporary[key],
+				Alias: name.Alias, Overwrite: name.Overwrite,
+			}
 			if name.Write {
 				if n.Kind == "DROP_TABLE" || n.Kind == "DROP_VIEW" {
 					r.Temporary = n.Temporary

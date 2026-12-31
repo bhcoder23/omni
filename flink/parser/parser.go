@@ -170,7 +170,11 @@ func Parse(sql string) (*ParseResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := parser{toks: append(toks, token{Loc: Loc{len(sql), len(sql)}}), scope: map[string]int{}}
+	return parseTokens(toks, len(sql))
+}
+
+func parseTokens(toks []token, end int) (*ParseResult, error) {
+	p := parser{toks: append(toks, token{Loc: Loc{end, end}}), scope: map[string]int{}}
 	var r ParseResult
 	for p.cur().kind != 0 {
 		if p.match(";") {
@@ -319,4 +323,40 @@ func (p *parser) words(keys ...string) error {
 		}
 	}
 	return nil
+}
+
+// Statements visits non-empty segments in order. Nodes have segment-relative
+// spans and errors have script-relative offsets. Returning false stops parsing.
+func Statements(script string, visit func(Segment, *Statement, error) bool) {
+	scanSegments(script, func(seg Segment, toks []token, err error) bool {
+		if err != nil {
+			return visit(seg, nil, err)
+		}
+		if empty(toks) {
+			return true
+		}
+		// Reuse the terminator slot for EOF. No append can overwrite the next segment.
+		end := len(seg.Text)
+		if toks[len(toks)-1].text == ";" {
+			toks = toks[:len(toks)-1]
+			end--
+		}
+		if seg.ByteStart != 0 {
+			for j := range toks {
+				toks[j].Start -= seg.ByteStart
+				toks[j].End -= seg.ByteStart
+			}
+		}
+		r, err := parseTokens(toks, end)
+		if err != nil {
+			if pe, ok := err.(*ParseError); ok {
+				pe.Position += seg.ByteStart
+			}
+			return visit(seg, nil, err)
+		}
+		if len(r.Statements) != 1 {
+			return visit(seg, nil, &ParseError{"expected one statement", seg.ByteStart})
+		}
+		return visit(seg, &r.Statements[0], nil)
+	})
 }

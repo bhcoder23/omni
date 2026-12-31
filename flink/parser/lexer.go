@@ -120,15 +120,33 @@ type Segment struct {
 
 func (s Segment) Empty() bool {
 	toks, err := lex(s.Text)
-	return err == nil && (len(toks) == 0 || len(toks) == 1 && toks[0].text == ";")
+	return err == nil && empty(toks)
+}
+
+func empty(toks []token) bool {
+	for _, t := range toks {
+		if t.text != ";" {
+			return false
+		}
+	}
+	return true
 }
 
 // Split keeps RichSqlInsert delimiters inside SqlStatementSet. END in
 // a CASE expression cannot follow an insert delimiter in a valid set.
 func Split(script string) []Segment {
-	toks, err := lex(script)
-	// Preserve the malformed tail as one segment for Parse to diagnose.
 	var segments []Segment
+	scanSegments(script, func(seg Segment, _ []token, _ error) bool {
+		segments = append(segments, seg)
+		return true
+	})
+	return segments
+}
+
+// scanSegments owns the tokens. A visitor can consume a segment in place.
+// An unterminated token leaves the tail intact for diagnostics.
+func scanSegments(script string, visit func(Segment, []token, error) bool) {
+	toks, err := lex(script)
 	start, first := 0, 0
 	inSet := false
 	for i, t := range toks {
@@ -140,15 +158,15 @@ func Split(script string) []Segment {
 			inSet = false
 		}
 		if t.text == ";" && !inSet {
-			segments = append(segments, Segment{script[start:t.End], start, t.End})
-			start = t.End
-			first = i + 1
+			if !visit(Segment{script[start:t.End], start, t.End}, toks[first:i+1:i+1], nil) {
+				return
+			}
+			start, first = t.End, i+1
 		}
 	}
 	if err != nil || start < len(script) {
-		segments = append(segments, Segment{script[start:], start, len(script)})
+		visit(Segment{script[start:], start, len(script)}, toks[first:], err)
 	}
-	return segments
 }
 
 // TableHints and select hints contain comma-separated named calls.

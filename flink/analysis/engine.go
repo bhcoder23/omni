@@ -3,7 +3,6 @@ package analysis
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 	"unicode"
 
@@ -34,61 +33,45 @@ func (engine) Split(script string) ([]analysis.Statement, error) {
 }
 
 // Parse retains segment-relative node offsets. Errors point into the script.
-func (e engine) Parse(script string) ([]analysis.ParsedStatement, error) {
-	segments, err := e.Split(script)
-	if err != nil {
-		return nil, err
-	}
+func (engine) Parse(script string) ([]analysis.ParsedStatement, error) {
 	var out []analysis.ParsedStatement
-	for _, seg := range segments {
-		if seg.Empty {
-			continue
-		}
-		n, err := parseOne(seg.Text)
+	var failure error
+	parser.Statements(script, func(seg parser.Segment, node *parser.Statement, err error) bool {
 		if err != nil {
+			failure = err
 			var pe *parser.ParseError
-			if !errors.As(err, &pe) {
-				return nil, err
+			if errors.As(err, &pe) {
+				failure = &analysis.SyntaxError{Position: analysis.PositionAt(script, pe.Position), Message: pe.Error(), RawMessage: pe.Message}
 			}
-			return nil, &analysis.SyntaxError{Position: analysis.PositionAt(script, seg.Start+pe.Position), Message: pe.Error(), RawMessage: pe.Message}
+			return false
 		}
-		out = append(out, analysis.ParsedStatement{Statement: seg, Node: n})
+		out = append(out, analysis.ParsedStatement{Statement: analysis.Statement{Start: seg.ByteStart, End: seg.ByteEnd, Text: seg.Text}, Node: node})
+		return true
+	})
+	if failure != nil {
+		return nil, failure
 	}
 	return out, nil
 }
 
-func parseOne(text string) (*parser.Statement, error) {
-	r, err := parser.Parse(text)
-	if err != nil {
-		return nil, err
-	}
-	if len(r.Statements) != 1 {
-		return nil, fmt.Errorf("expected exactly one statement")
-	}
-	return &r.Statements[0], nil
-}
-
-// Diagnose continues at the next lexical statement after a syntax error.
 func (engine) Diagnose(script string) []analysis.Diagnostic {
 	var out []analysis.Diagnostic
 	var positions *analysis.Positions
-	for _, seg := range parser.Split(script) {
-		if seg.Empty() {
-			continue
+	parser.Statements(script, func(seg parser.Segment, _ *parser.Statement, err error) bool {
+		if err == nil {
+			return true
 		}
-		if _, err := parseOne(seg.Text); err != nil {
-			if positions == nil {
-				positions = analysis.NewPositions(script)
-			}
-			offset, msg := seg.ByteStart, err.Error()
-			var pe *parser.ParseError
-			if errors.As(err, &pe) {
-				offset += pe.Position
-				msg = pe.Message
-			}
-			out = append(out, analysis.Diagnostic{Start: positions.At(offset), Message: msg})
+		if positions == nil {
+			positions = analysis.NewPositions(script)
 		}
-	}
+		offset, msg := seg.ByteStart, err.Error()
+		var pe *parser.ParseError
+		if errors.As(err, &pe) {
+			offset, msg = pe.Position, pe.Message
+		}
+		out = append(out, analysis.Diagnostic{Start: positions.At(offset), Message: msg})
+		return true
+	})
 	return out
 }
 

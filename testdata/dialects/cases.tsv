@@ -493,3 +493,15 @@ accept	reject	EXPLAIN WITH x AS (SELECT * FROM src) FROM x INSERT INTO a SELECT 
 accept	accept	EXPLAIN INSERT OVERWRITE dst SELECT * FROM src
 reject	accept	EXECUTE STATEMENT SET BEGIN INSERT OVERWRITE a SELECT * FROM src; INSERT INTO b SELECT * FROM dim; END
 accept	accept	WITH a AS (SELECT * FROM src) SELECT * FROM a JOIN db.a t ON true
+accept	accept	SHOW COLUMNS FROM lake.mall.orders
+accept	reject	SHOW COLUMNS FROM orders IN lake.mall
+accept	reject	SHOW COLUMNS FROM orders IN mall
+accept	accept	SHOW PARTITIONS lake.mall.orders
+accept	accept	SHOW CREATE TABLE lake.mall.orders
+accept	reject	SHOW TBLPROPERTIES lake.mall.orders
+reject	accept	SHOW CREATE VIEW lake.mall.orders
+accept	accept	SHOW TABLES IN mall
+reject	accept	SHOW CREATE CATALOG lake
+reject	accept	ALTER TABLE lake.mall.orders ADD CONSTRAINT pk PRIMARY KEY (id) NOT ENFORCED
+accept	reject	ALTER TABLE lake.mall.orders ADD COLUMNS (note STRING)
+accept	accept	EXPLAIN SELECT * FROM lake.mall.orders

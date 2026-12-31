@@ -3,6 +3,7 @@ package parser
 import (
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -125,6 +126,17 @@ func FuzzParse(f *testing.F) {
 		tree, err := Parse(sql)
 		fuzz.Error[*ParseError](t, err, sql)
 		fuzz.Tree(t, tree, sql)
+		Statements(sql, func(seg Segment, stmt *Statement, err error) bool {
+			fuzz.Error[*ParseError](t, err, sql)
+			single, wantErr := Parse(seg.Text)
+			if (err == nil) != (wantErr == nil) {
+				t.Fatalf("segment %q: script error %v, standalone %v", seg.Text, err, wantErr)
+			}
+			if err == nil && (len(single.Statements) != 1 || !reflect.DeepEqual(*stmt, single.Statements[0])) {
+				t.Fatalf("different node for %q", seg.Text)
+			}
+			return true
+		})
 		var end int
 		for _, seg := range Split(sql) {
 			if seg.ByteStart != end || seg.ByteEnd <= end || sql[end:seg.ByteEnd] != seg.Text {
