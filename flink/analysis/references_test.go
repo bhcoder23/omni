@@ -52,3 +52,15 @@ func TestScriptPositions(t *testing.T) {
 		t.Fatal(got, err)
 	}
 }
+
+func TestTemporaryDefaultNamespace(t *testing.T) {
+	const sql = "CREATE TEMPORARY VIEW v AS SELECT * FROM src; SELECT * FROM default_catalog.default_database.v; SELECT * FROM other.default_database.v; DROP TEMPORARY VIEW default_catalog.default_database.v; SELECT * FROM v"
+	parsed, err := Engine.Parse(sql)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs, err := Engine.TableReferences(t.Context(), common.QuerySpanRequest{}, parsed)
+	if err != nil || len(refs) != 5 || refs[0][1].Resource != (common.ColumnResource{Table: "src"}) || !refs[1][0].Temporary || refs[2][0].Temporary || refs[4][0].Temporary {
+		t.Fatal(refs, err)
+	}
+}

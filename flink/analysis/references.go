@@ -55,14 +55,14 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 			}
 			r := analysis.TableReference{
 				MetadataOnly: n.Kind == "SHOW" || n.Kind == "DESCRIBE" || n.Kind == "DESC",
-				Resource:     key, Range: analysis.ByteRange{Start: stmt.Start + name.Start, End: stmt.Start + name.End}, Temporary: temporary[key],
+				Resource:     key, Range: analysis.ByteRange{Start: stmt.Start + name.Start, End: stmt.Start + name.End}, Temporary: temporary[temporaryKey(key)],
 				Alias: name.Alias, Overwrite: name.Overwrite,
 			}
 			if name.Write {
 				if n.Kind == "DROP_TABLE" || n.Kind == "DROP_VIEW" {
 					r.Temporary = n.Temporary
 					if n.Temporary {
-						delete(temporary, key)
+						delete(temporary, temporaryKey(key))
 					}
 				}
 				if n.Kind == "CREATE_VIEW" || n.Kind == "CREATE_TABLE" || n.Kind == "REPLACE_TABLE" {
@@ -82,7 +82,7 @@ func (engine) TableReferences(ctx context.Context, req analysis.QuerySpanRequest
 			out[i] = append(out[i], r)
 		}
 		if declaration.Table != "" {
-			temporary[declaration] = true
+			temporary[temporaryKey(declaration)] = true
 		}
 	}
 	return out, nil
@@ -99,4 +99,16 @@ func resource(catalog, schema string, parts []string) (analysis.ColumnResource, 
 		return analysis.ColumnResource{}, fmt.Errorf("expected up to three table name components")
 	}
 	return analysis.ColumnResource{Database: catalog, Schema: schema, Table: parts[len(parts)-1]}, nil
+}
+
+// Resolve the built-in session defaults only for local identity comparisons.
+// A physical short name must retain its missing components for the caller.
+func temporaryKey(key analysis.ColumnResource) analysis.ColumnResource {
+	if key.Database == "" {
+		key.Database = "default_catalog"
+	}
+	if key.Database == "default_catalog" && key.Schema == "" {
+		key.Schema = "default_database"
+	}
+	return key
 }
