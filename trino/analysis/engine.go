@@ -1,0 +1,140 @@
+package analysis
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/bytebase/omni/analysis"
+	"github.com/bytebase/omni/metadata"
+	"github.com/bytebase/omni/trino/parser"
+)
+
+// Engine is Trino's implementation of the omni/analysis capability interfaces.
+var Engine engine
+
+type engine struct{}
+
+var (
+	_ analysis.Splitter       = Engine
+	_ analysis.Parser         = Engine
+	_ analysis.Diagnoser      = Engine
+	_ analysis.QueryValidator = Engine
+	_ analysis.Explainer      = Engine
+)
+
+// Split keeps empty segments; a segment's text ends at the semicolon that
+// follows it.
+func (engine) Split(script string) ([]analysis.Statement, error) {
+	return splitScript(script), nil
+}
+
+func splitScript(script string) []analysis.Statement {
+	segments := parser.Split(script)
+	if len(segments) == 0 {
+		return nil
+	}
+	statements := make([]analysis.Statement, 0, len(segments))
+	for _, s := range segments {
+		end := s.ByteEnd
+		if end < len(script) && script[end] == ';' {
+			end++
+		}
+		statements = append(statements, analysis.Statement{
+			Text:  script[s.ByteStart:end],
+			Empty: s.Empty(),
+			Start: s.ByteStart,
+			End:   end,
+		})
+	}
+	return statements
+}
+
+// Parse parses each non-empty segment into its first node. A syntax error is
+// positioned in the script.
+func (e engine) Parse(script string) ([]analysis.ParsedStatement, error) {
+	var parsed []analysis.ParsedStatement
+	for _, segment := range splitScript(script) {
+		if segment.Empty {
+			continue
+		}
+		statement := analysis.ParsedStatement{Statement: segment}
+		file, err := parser.Parse(segment.Text)
+		if err != nil {
+			return nil, syntaxError(segment.Text, err, analysis.PositionAt(script, segment.Start))
+		}
+		if file != nil && len(file.Stmts) > 0 {
+			statement.Node = file.Stmts[0]
+		}
+		parsed = append(parsed, statement)
+	}
+	return parsed, nil
+}
+
+// syntaxError converts a *parser.ParseError in text into a *SyntaxError
+// shifted to base; any other error is returned as is.
+func syntaxError(text string, err error, base analysis.Position) error {
+	var parseErr *parser.ParseError
+	if !errors.As(err, &parseErr) {
+		return err
+	}
+	return &analysis.SyntaxError{
+		Position:   analysis.PositionAt(text, parseErr.Position).Shift(base),
+		Message:    parseErr.Error(),
+		RawMessage: parseErr.Message,
+	}
+}
+
+var _ analysis.QuerySpanResolver = Engine
+
+// QuerySpans resolves each statement in the default catalog and schema, or in
+// those an earlier USE switched to.
+func (engine) QuerySpans(ctx context.Context, request analysis.QuerySpanRequest, statements []analysis.QuerySpanStatement) ([]*analysis.ResolvedSpan, error) {
+	return resolveStatements(ctx, request, statements, resolveQuerySpan, func(span *analysis.ResolvedSpan, database string) { span.Database = database })
+}
+
+// resolveStatements resolves the statements of one session in order, following
+// USE from one to the next. The driver sets the default schema, when there is
+// one, before each statement, so a USE then carries only its catalog to the
+// next. setDatabase records the catalog an earlier USE switched to on the
+// result of a statement that runs in it.
+func resolveStatements[T any](
+	ctx context.Context,
+	request analysis.QuerySpanRequest,
+	statements []analysis.QuerySpanStatement,
+	resolve func(statement string, opts resolveOptions) (result T, use *parser.UseStmt, err error),
+	setDatabase func(result T, database string),
+) ([]T, error) {
+	options := resolveOptions{
+		DefaultDatabase:     request.DefaultDatabase,
+		DefaultSchema:       request.DefaultSchema,
+		IgnoreCaseSensitive: request.IgnoreCaseSensitive,
+	}
+	if list := request.Catalog.ListDatabaseNames; list != nil {
+		options.ListDatabases = func() ([]string, error) { return list(ctx) }
+	}
+	if load := request.Catalog.MetadataLoader(); load != nil {
+		options.GetDatabaseMetadata = func(name string) (*metadata.DatabaseSchemaMetadata, error) { return load(ctx, name) }
+	}
+	results := make([]T, 0, len(statements))
+	for _, statement := range statements {
+		result, use, err := resolve(statement.Text, options)
+		if err != nil {
+			return nil, syntaxError(statement.Text, err, statement.Start)
+		}
+		if options.DefaultDatabase != request.DefaultDatabase {
+			setDatabase(result, options.DefaultDatabase)
+		}
+		if use != nil {
+			// Trino folds the names of USE as it folds a relation's.
+			if use.Catalog != nil {
+				options.DefaultDatabase = strings.ToLower(use.Catalog.Value)
+			}
+			if request.DefaultSchema == "" {
+				options.DefaultSchema = strings.ToLower(use.Schema.Value)
+			}
+		}
+		results = append(results, result)
+	}
+	return results, nil
+}
