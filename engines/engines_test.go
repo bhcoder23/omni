@@ -107,7 +107,7 @@ func TestCapabilityKinds(t *testing.T) {
 		has  func(engine.Kind) bool
 		want []engine.Kind
 	}{
-		"TableReferenceResolver": {has: has[analysis.TableReferenceResolver], want: []engine.Kind{engine.Spark, engine.Flink}},
+		"TableReferenceResolver": {has: has[analysis.TableReferenceResolver], want: []engine.Kind{engine.Trino, engine.Spark, engine.Flink}},
 		"AccessResolver": {
 			has:  has[analysis.AccessResolver],
 			want: []engine.Kind{engine.BigQuery, engine.Cassandra, engine.MariaDB, engine.MSSQL, engine.MySQL, engine.OceanBase, engine.Oracle, engine.Postgres, engine.Redshift, engine.Snowflake, engine.Spanner, engine.TiDB, engine.Trino},

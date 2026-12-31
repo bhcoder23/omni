@@ -211,7 +211,9 @@ func readNames(root ast.Node) (*statementNames, error) {
 }
 
 type nameReader struct {
-	names statementNames
+	observe   func(any) error
+	reference func(*ast.QualifiedName) error
+	names     statementNames
 	// withQueries counts the WITH queries in scope by lower-cased name.
 	withQueries map[string]int
 	err         error
@@ -222,7 +224,13 @@ func (r *nameReader) read(root any) {
 		if r.err != nil {
 			return false
 		}
-		r.condition(node)
+		if r.observe != nil {
+			if r.err = r.observe(node); r.err != nil {
+				return false
+			}
+		} else {
+			r.condition(node)
+		}
 		switch n := node.(type) {
 		case *parser.Query:
 			if n.With != nil {
@@ -360,6 +368,10 @@ func (r *nameReader) readText(text string) {
 }
 
 func (r *nameReader) table(name *ast.QualifiedName) {
+	if r.reference != nil {
+		r.err = r.reference(name)
+		return
+	}
 	if t, ok := tableAccessOf(name); ok {
 		r.names.tables = append(r.names.tables, t)
 	}
